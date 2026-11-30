@@ -161,13 +161,30 @@ jobs:
           OUTPUT="$(npx @puppeteer/browsers install chrome@"$CHROME_VERSION" --path "$RUNNER_TOOL_CACHE/idle-chrome")"
           CHROME_EXECUTABLE="$(printf '%s\n' "$OUTPUT" | tail -n 1 | awk '{print $NF}')"
           test -x "$CHROME_EXECUTABLE"
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            launcher="$RUNNER_TEMP/idle-ci-chrome"
+            printf '#!/bin/bash\nexec %q --renderer-process-limit=2 --num-raster-threads=2 "$@"\n' "$CHROME_EXECUTABLE" > "$launcher"
+            chmod 700 "$launcher"
+            CHROME_EXECUTABLE="$launcher"
+          fi
           echo "path=$CHROME_EXECUTABLE" >> "$GITHUB_OUTPUT"
       - name: Verify packaged webview and native history integration
         env:
           CHROME_BIN: ${{ steps.chrome.outputs.path }}
         run: |
-          npm run test:webview
-          npm run test:assembly
+          python3 - <<'PY'
+          import os
+          import subprocess
+
+          if os.environ.get("RUNNER_ENVIRONMENT") == "self-hosted":
+              available = sorted(os.sched_getaffinity(0))
+              count = min(4, len(available))
+              start = os.getpid() % len(available)
+              os.sched_setaffinity(0, (available + available)[start:start + count])
+              os.environ.update(TOKIO_WORKER_THREADS=str(count), RAYON_NUM_THREADS=str(count))
+          for suite in ["test:webview", "test:assembly"]:
+              subprocess.run(["npm", "run", suite], check=True)
+          PY
       - uses: actions/upload-artifact@v7
         with:
           name: idle-vscode
