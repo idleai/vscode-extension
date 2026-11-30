@@ -19,7 +19,7 @@ permissions:
 jobs:
   desktop:
     name: Installed product connected to a separate compute host
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
     env:
       IDLE_COMPUTE_TEST_DIR: /tmp/idle-product-compute-desktop
       VSCODE_BIN: /tmp/idle-product-compute-vscode/VSCode-linux-x64/bin/code

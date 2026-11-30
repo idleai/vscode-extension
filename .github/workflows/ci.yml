@@ -46,7 +46,10 @@ permissions:
 jobs:
   dependencies:
     name: Preflight and dependencies
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: &linux_ci >-
+      ${{ !inputs.revision && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository ||
+           github.ref_type == 'branch' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name))
+          && vars.IDLE_LINUX_RUNNER || vars.IDLE_HOSTED_LINUX_RUNNER }}
     defaults:
       run:
         working-directory: vscode-extension
@@ -111,7 +114,7 @@ jobs:
     env:
       CHROME_VERSION: 156.0.8078.47
       IDLE_RELEASE_INPUTS: ${{ github.workspace }}/../release-inputs/released-dependencies.json
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: *linux_ci
     defaults:
       run:
         working-directory: vscode-extension
@@ -133,6 +136,7 @@ jobs:
       - name: Restore this build's dependency selection
         run: python3 scripts/release_dependencies.py restore
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: "vscode-extension -> target"
       - uses: actions/setup-node@v7
@@ -221,7 +225,7 @@ jobs:
     name: Desktop connection to a separate compute machine
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/acceptance/compute/')
     needs: check
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
     env:
       IDLE_COMPUTE_TEST_DIR: /tmp/idle-compute-desktop
       VSCODE_BIN: /tmp/idle-compute-vscode/VSCode-linux-x64/bin/code
@@ -267,7 +271,7 @@ jobs:
     name: CI required
     if: always()
     needs: [dependencies, check, windows_dependencies, compute_acceptance]
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: *linux_ci
     permissions:
       contents: read
       actions: read
