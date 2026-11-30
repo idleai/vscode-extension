@@ -46,7 +46,10 @@ permissions:
 jobs:
   dependencies:
     name: Preflight and dependencies
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: &linux_ci >-
+      ${{ !inputs.revision && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository ||
+           github.ref_type == 'branch' && contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name))
+          && vars.IDLE_LINUX_RUNNER || vars.IDLE_HOSTED_LINUX_RUNNER }}
     defaults:
       run:
         working-directory: vscode-extension
@@ -111,7 +114,7 @@ jobs:
     env:
       CHROME_VERSION: 156.0.8078.47
       IDLE_RELEASE_INPUTS: ${{ github.workspace }}/../release-inputs/released-dependencies.json
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: *linux_ci
     defaults:
       run:
         working-directory: vscode-extension
@@ -133,6 +136,7 @@ jobs:
       - name: Restore this build's dependency selection
         run: python3 scripts/release_dependencies.py restore
       - uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
         with:
           workspaces: "vscode-extension -> target"
       - uses: actions/setup-node@v7
@@ -157,18 +161,61 @@ jobs:
           OUTPUT="$(npx @puppeteer/browsers install chrome@"$CHROME_VERSION" --path "$RUNNER_TOOL_CACHE/idle-chrome")"
           CHROME_EXECUTABLE="$(printf '%s\n' "$OUTPUT" | tail -n 1 | awk '{print $NF}')"
           test -x "$CHROME_EXECUTABLE"
+          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
+            launcher="$RUNNER_TEMP/idle-ci-chrome"
+            printf '#!/bin/bash\nexec %q --renderer-process-limit=2 --num-raster-threads=2 "$@"\n' "$CHROME_EXECUTABLE" > "$launcher"
+            chmod 700 "$launcher"
+            CHROME_EXECUTABLE="$launcher"
+          fi
           echo "path=$CHROME_EXECUTABLE" >> "$GITHUB_OUTPUT"
       - name: Verify packaged webview and native history integration
         env:
           CHROME_BIN: ${{ steps.chrome.outputs.path }}
         run: |
-          npm run test:webview
-          npm run test:assembly
+          python3 - <<'PY'
+          import os
+          import subprocess
+
+          if os.environ.get("RUNNER_ENVIRONMENT") == "self-hosted":
+              available = sorted(os.sched_getaffinity(0))
+              count = min(4, len(available))
+              start = os.getpid() % len(available)
+              os.sched_setaffinity(0, (available + available)[start:start + count])
+              os.environ.update(TOKIO_WORKER_THREADS=str(count), RAYON_NUM_THREADS=str(count))
+          for suite in ["test:webview", "test:assembly"]:
+              subprocess.run(["npm", "run", suite], check=True)
+          PY
       - uses: actions/upload-artifact@v7
         with:
           name: idle-vscode
           path: vscode-extension/idle.vsix
           if-no-files-found: error
+
+  desktop:
+    name: Installed VSIX (Xvfb)
+    needs: [dependencies, check]
+    runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
+    env:
+      IDLE_RELEASE_INPUTS: ${{ github.workspace }}/target/released-dependencies.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.dependencies.outputs.artifact_id }}
+          path: target
+      - uses: actions/download-artifact@v8
+        with:
+          name: idle-vscode
+      - name: Restore the matching history fixture
+        run: |
+          python3 scripts/release_dependencies.py restore
+          python3 scripts/install-artifacts.py host-tools
       - name: Install desktop VS Code for isolated extension checks
         run: |
           vscode_cache="$RUNNER_TOOL_CACHE/idle-vscode/1.140.0"
@@ -221,7 +268,7 @@ jobs:
     name: Desktop connection to a separate compute machine
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/acceptance/compute/')
     needs: check
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
     env:
       IDLE_COMPUTE_TEST_DIR: /tmp/idle-compute-desktop
       VSCODE_BIN: /tmp/idle-compute-vscode/VSCode-linux-x64/bin/code
@@ -266,8 +313,8 @@ jobs:
   required:
     name: CI required
     if: always()
-    needs: [dependencies, check, windows_dependencies, compute_acceptance]
-    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.IDLE_LINUX_RUNNER || github.event_name != 'pull_request' && (vars.IDLE_BACKGROUND_RUNNER || 'idle-background-linux-x64') || 'ubuntu-24.04' }}
+    needs: [dependencies, check, desktop, windows_dependencies, compute_acceptance]
+    runs-on: *linux_ci
     permissions:
       contents: read
       actions: read

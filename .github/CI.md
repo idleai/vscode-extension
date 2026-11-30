@@ -24,7 +24,7 @@ The release watcher checks every six hours and starts main CI when the selected
 releases differ. This integration run uses the background workers and the full
 auxiliary checks. Fresh PR builds resolve immediately.
 
-Hosted preflight checks run before compilation. Windows dependency-script checks
+Preflight checks run before compilation. Windows dependency-script checks
 run when their scripts, artifact definitions or shared build inputs change, and
 for explicit full/release runs. The main Rust and WASM checks remain in ordinary
 CI. Clippy checks all targets; the ordinary Cargo test invocation also runs
@@ -32,12 +32,12 @@ doctests, so neither needs a second equivalent command.
 
 `CI required` is the single merge result. Failed, cancelled, and unexpectedly
 skipped jobs fail it. Only checks explicitly excluded by the path selector may
-be skipped. Internal PRs use `IDLE_LINUX_RUNNER`; main, release and integration
-runs use `IDLE_BACKGROUND_RUNNER`. Unset variables select hosted Linux. Busy
-local runners queue work rather than automatically overflowing to hosted jobs.
+be skipped. Same-repository PRs and branch CI without a revision override use
+`IDLE_LINUX_RUNNER`; busy Debian slots queue rather than overflowing. Fork PRs
+and release validation use `IDLE_HOSTED_LINUX_RUNNER`.
 
-One VSIX is reused for package, browser, assembly and desktop checks. The Chrome
-and VS Code versions stay in the runner tool cache. Pushes to
+One VSIX is reused for package, browser, assembly and desktop checks. The Xvfb
+desktop job downloads that VSIX on hosted Linux without rebuilding Rust. Pushes to
 `acceptance/compute/**` retain the separate compute-machine acceptance run.
 
 Version commits are staged on `ci/release/<source>` before release verification.

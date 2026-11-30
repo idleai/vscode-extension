@@ -47,7 +47,12 @@ concurrency:
 jobs:
   plan:
     name: Select exact product sources
-    runs-on: ubuntu-24.04
+    runs-on: &product_linux >-
+      ${{ github.event_name == 'workflow_dispatch' && github.ref_type == 'branch' && !inputs.publish &&
+          (!inputs.revisions || inputs.revisions == '{}') &&
+          (!inputs.source_repository && !inputs.source_revision || inputs.source_repository == github.repository && inputs.source_revision == github.sha) &&
+          (inputs.tools_ref == 'main' || github.repository == 'idleai/vscode-extension' && (!inputs.tools_ref || inputs.tools_ref == github.sha)) &&
+          vars.IDLE_LINUX_RUNNER || vars.IDLE_HOSTED_LINUX_RUNNER }}
     outputs:
       id: ${{ steps.plan.outputs.id }}
       codex: ${{ steps.plan.outputs.codex }}
@@ -79,7 +84,7 @@ jobs:
   desktop:
     name: Native components and tested VSIX
     needs: plan
-    runs-on: ${{ vars.IDLE_BACKGROUND_RUNNER || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
     env:
       GH_TOKEN: ${{ github.token }}
       PRODUCT_OUTPUT: ${{ github.workspace }}/product-output
@@ -143,7 +148,7 @@ jobs:
   codex:
     name: Optimized Codex packages
     needs: plan
-    runs-on: ${{ vars.IDLE_BACKGROUND_RUNNER || 'ubuntu-24.04' }}
+    runs-on: *product_linux
     steps:
       - uses: actions/checkout@v7
         with:
@@ -193,7 +198,7 @@ jobs:
   checks:
     name: Wait for component release validation
     needs: plan
-    runs-on: ubuntu-24.04
+    runs-on: *product_linux
     steps:
       - uses: actions/checkout@v7
         with:
@@ -211,7 +216,7 @@ jobs:
   verify:
     name: Product end-to-end acceptance
     needs: [plan, desktop, codex, checks]
-    runs-on: ${{ vars.IDLE_BACKGROUND_RUNNER || 'ubuntu-24.04' }}
+    runs-on: *product_linux
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -270,7 +275,7 @@ jobs:
     name: Release the tested product files
     if: inputs.publish && github.event_name == 'push'
     needs: [plan, verify]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
     permissions:
       contents: write
     steps:
