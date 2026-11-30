@@ -190,6 +190,32 @@ jobs:
           name: idle-vscode
           path: vscode-extension/idle.vsix
           if-no-files-found: error
+
+  desktop:
+    name: Installed VSIX (Xvfb)
+    needs: [dependencies, check]
+    runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
+    env:
+      IDLE_RELEASE_INPUTS: ${{ github.workspace }}/target/released-dependencies.json
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.dependencies.outputs.artifact_id }}
+          path: target
+      - uses: actions/download-artifact@v8
+        with:
+          name: idle-vscode
+      - name: Restore the matching history fixture
+        run: |
+          python3 scripts/release_dependencies.py restore
+          python3 scripts/install-artifacts.py host-tools
       - name: Install desktop VS Code for isolated extension checks
         run: |
           vscode_cache="$RUNNER_TOOL_CACHE/idle-vscode/1.140.0"
@@ -287,7 +313,7 @@ jobs:
   required:
     name: CI required
     if: always()
-    needs: [dependencies, check, windows_dependencies, compute_acceptance]
+    needs: [dependencies, check, desktop, windows_dependencies, compute_acceptance]
     runs-on: *linux_ci
     permissions:
       contents: read
