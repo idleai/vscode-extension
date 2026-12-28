@@ -112,6 +112,56 @@ jobs:
   check:
     needs: dependencies
     env:
+      IDLE_RELEASE_INPUTS: ${{ github.workspace }}/../release-inputs/released-dependencies.json
+    runs-on: *linux_ci
+    defaults:
+      run:
+        working-directory: vscode-extension
+    steps:
+      - &checkout_extension
+        uses: actions/checkout@v7
+        with:
+          path: vscode-extension
+          ref: ${{ inputs.revision || github.sha }}
+          persist-credentials: false
+      - &extension_rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.0
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - &download_dependencies
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.dependencies.outputs.artifact_id }}
+          path: ${{ github.workspace }}/../release-inputs
+      - &restore_dependencies
+        name: Restore this build's dependency selection
+        run: python3 scripts/release_dependencies.py restore
+      - &rust_cache
+        uses: Swatinem/rust-cache@v2
+        if: runner.environment == 'github-hosted'
+        with:
+          workspaces: "vscode-extension -> target"
+      - &extension_node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: vscode-extension/package-lock.json
+      - run: npm ci
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@4cef1412cce204788f482e778a0b9187f9626a29 # v2.87.21
+        with:
+          tool: cargo-deny@0.20.2
+          fallback: none
+      - run: bash scripts/check.sh --tests
+
+  # Build the package in an independent checkout while the Rust and host suites run.
+  vsix:
+    name: Build and verify VSIX
+    needs: dependencies
+    env:
       CHROME_VERSION: 156.0.8078.47
       IDLE_RELEASE_INPUTS: ${{ github.workspace }}/../release-inputs/released-dependencies.json
     runs-on: *linux_ci
@@ -119,42 +169,18 @@ jobs:
       run:
         working-directory: vscode-extension
     steps:
-      - uses: actions/checkout@v7
-        with:
-          path: vscode-extension
-          ref: ${{ inputs.revision || github.sha }}
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.97.0
-          components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
-      - uses: actions/download-artifact@v8
-        with:
-          artifact-ids: ${{ needs.dependencies.outputs.artifact_id }}
-          path: ${{ github.workspace }}/../release-inputs
-      - name: Restore this build's dependency selection
-        run: python3 scripts/release_dependencies.py restore
-      - uses: Swatinem/rust-cache@v2
-        if: runner.environment == 'github-hosted'
-        with:
-          workspaces: "vscode-extension -> target"
-      - uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: vscode-extension/package-lock.json
+      - *checkout_extension
+      - *extension_rust
+      - *download_dependencies
+      - *restore_dependencies
+      - *rust_cache
+      - *extension_node
       - uses: taiki-e/install-action@4cef1412cce204788f482e778a0b9187f9626a29 # v2.87.21
         with:
           tool: wasm-bindgen@0.2.127
           fallback: none
       - run: npm ci
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@4cef1412cce204788f482e778a0b9187f9626a29 # v2.87.21
-        with:
-          tool: cargo-deny@0.20.2
-          fallback: none
-      - run: bash scripts/check.sh
+      - run: bash scripts/check.sh --package
       - name: Install Chrome for packaged application checks
         id: chrome
         run: |
@@ -187,7 +213,7 @@ jobs:
 
   desktop:
     name: Installed VSIX (Xvfb)
-    needs: [dependencies, check]
+    needs: [dependencies, vsix]
     runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
     env:
       IDLE_RELEASE_INPUTS: ${{ github.workspace }}/target/released-dependencies.json
@@ -261,7 +287,7 @@ jobs:
   compute_acceptance:
     name: Desktop connection to a separate compute machine
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/acceptance/compute/')
-    needs: check
+    needs: [check, vsix]
     runs-on: ${{ vars.IDLE_HOSTED_LINUX_RUNNER }}
     env:
       IDLE_COMPUTE_TEST_DIR: /tmp/idle-compute-desktop
@@ -307,7 +333,7 @@ jobs:
   required:
     name: CI required
     if: always()
-    needs: [dependencies, check, desktop, windows_dependencies, compute_acceptance]
+    needs: [dependencies, check, vsix, desktop, windows_dependencies, compute_acceptance]
     runs-on: *linux_ci
     permissions:
       contents: read
