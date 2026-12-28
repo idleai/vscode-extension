@@ -16,9 +16,9 @@ checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
 name = "app-core"
-version = "0.4.0"
+version = "0.4.2"
 source = "sparse+https://raw.githubusercontent.com/idleai/app-core/cargo-index/"
-checksum = "de1981f80f7b728fdf88fce0226668803452322d5f5b5e32373c9ea714fe7975"
+checksum = "6a05700589d8f7cc14451ede7cf75f417a7b0ced9e41a08851645faef6f56986"
 dependencies = [
  "bincode",
  "crux_core",
@@ -1000,9 +1000,9 @@ checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
 name = "idle-history"
-version = "0.7.0"
+version = "0.7.1"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "cdf2bd855f03111185c81eef8efbcf8d3da4536d97a1bf53df45f3d37ceab403"
+checksum = "e9b5915c95a703fe54d44b23ab02569eab0f8adcca6461de61375f47ad67eb5a"
 dependencies = [
  "editchain-core",
  "facet",
@@ -1013,9 +1013,9 @@ dependencies = [
 
 [[package]]
 name = "idle-history-graph"
-version = "0.7.0"
+version = "0.7.1"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "8deb5c3a21f5f3ddd6df3570ff18b9aa771c9761da42de738a303d4608746292"
+checksum = "e35b6282f3ac35d0b1dde0d57a062c8ce28c0e71b14eb7903b37651b4f1770f2"
 dependencies = [
  "editchain-index",
  "serde",
@@ -1023,9 +1023,9 @@ dependencies = [
 
 [[package]]
 name = "idle-history-native"
-version = "0.7.0"
+version = "0.7.1"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "95e1007c998fbb5e47a7a6d32af58f508874c86e79813edeca4910e2c5f5c89d"
+checksum = "a86aeaab19494718a39ce6b213f46917438e9c9e2f800ebab7fa0687ac9d5213"
 dependencies = [
  "editchain-core",
  "editchain-engine",
@@ -1036,9 +1036,9 @@ dependencies = [
 
 [[package]]
 name = "idle-protocol"
-version = "0.7.0"
+version = "0.7.1"
 source = "sparse+https://raw.githubusercontent.com/idleai/host-tools/cargo-index/"
-checksum = "995992cf545957c721f22a932aee766791d80035643120ff0a1a5f878be0973a"
+checksum = "736d6fac4e95ba5c660f0b85b12840363a921497253ca65ee3e4b3ae774b08ea"
 dependencies = [
  "facet",
  "serde",
@@ -1427,9 +1427,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.151"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
