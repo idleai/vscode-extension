@@ -18,18 +18,18 @@
           "package": "editchain",
           "repository": "idleai/editchain",
           "sha256": {
-            "linux-x64": "8927f95adf7203b90ab94a9ee0e57a0f8ac4686b79552924df842ce3c70c2c85"
+            "linux-x64": "637204b1d5707255efcd4fbecba13725e2935fb84bccd940dd1904e111d135f8"
           },
-          "tag": "editchain-v0.1.9",
+          "tag": "editchain-v0.1.10",
           "version": ">=0.1.6, <1.0.0"
         },
         "host-tools": {
           "package": "idle-coordination",
           "repository": "idleai/host-tools",
           "sha256": {
-            "linux-x64": "26317738d7d5fd02d765d06e1ff161a57a1e8bf46c175c7bcfb4dc0718e2669d"
+            "linux-x64": "d66fb28bf20642f78c0bed01fe3300ce0f05fd59ad2d984988ea28ec3a92d102"
           },
-          "tag": "idle-coordination-v0.7.0",
+          "tag": "idle-coordination-v0.7.1",
           "version": ">=0.7.0, <1.0.0"
         }
       },

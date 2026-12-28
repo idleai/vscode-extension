@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6](https://github.com/idleai/vscode-extension/compare/idle-vscode-webview-v0.2.5...idle-vscode-webview-v0.2.6) - 2026-12-28
+
+### Other
+
+- update serde_json to 1.0.157 for the dependency checks
+
 ## [0.2.5](https://github.com/idleai/vscode-extension/compare/idle-vscode-webview-v0.2.4...idle-vscode-webview-v0.2.5) - 2026-11-02
 
 ### Fixed
