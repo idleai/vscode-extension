@@ -261,6 +261,7 @@ async function physicalDirectory(value: string): Promise<string | undefined> {
 
 /** The physical parent directory, or undefined when it cannot be resolved. */
 function physicalParent(value: string): string | undefined {
-  try { return realpathSync(value); }
+  // Use the same native resolution as fs.promises.realpath, including directory case.
+  try { return realpathSync.native(value); }
   catch { return undefined; }
 }
