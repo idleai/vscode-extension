@@ -27,9 +27,9 @@
           "package": "idle-coordination",
           "repository": "idleai/host-tools",
           "sha256": {
-            "linux-x64": "d66fb28bf20642f78c0bed01fe3300ce0f05fd59ad2d984988ea28ec3a92d102"
+            "linux-x64": "8e8d3d296dead35e047275f5e6c3c19767b8ce23dd12aecb88a6e198bb47b998"
           },
-          "tag": "idle-coordination-v0.7.1",
+          "tag": "idle-coordination-v0.7.2",
           "version": ">=0.7.0, <1.0.0"
         }
       },
